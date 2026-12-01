@@ -1,0 +1,22 @@
+# Python & Environments
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.venv/
+venv/
+.conda-train/
+
+# Large Model Checkpoints, Datasets & Batch Outputs
+cad-agent-lora/
+cad-agent-smoke/
+batch_out/
+pred_out/
+preds.jsonl
+cad-train.zip
+data/*.jsonl
+
+# IDE & OS
+.vscode/
+.idea/
+.env
+.env.*

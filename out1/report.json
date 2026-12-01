@@ -1,0 +1,39 @@
+{
+  "ok": true,
+  "error": null,
+  "failed_call": null,
+  "info": {
+    "volume": 211787.25684204302,
+    "bbox_lengths": [
+      170.0,
+      45.0,
+      105.0
+    ],
+    "bbox_min": [
+      0.0,
+      0.0,
+      0.0
+    ],
+    "valid": true,
+    "n_solids": 1,
+    "template": "out1/fallback_A3_landscape.svg",
+    "views_valid": {
+      "front": true,
+      "top": true,
+      "right": true
+    },
+    "dxf": "out1/drawing.dxf"
+  },
+  "warnings": [
+    "no TechDraw A3 template found under ['/snap/freecad/2904/usr/share/', '/snap/freecad/2904/usr//', '/snap/freecad/current']; using built-in minimal template",
+    "ProjectionType not set: 'First Angle' is not part of the enumeration in bracket#Page.ProjectionType"
+  ],
+  "checks": {
+    "single_valid_solid": true,
+    "three_views": true,
+    "volume_within_1pct": true,
+    "bbox_lengths_ok": true,
+    "bbox_min_ok": true
+  },
+  "passed": true
+}
