@@ -1,0 +1,188 @@
+\documentclass[10pt,twocolumn]{article}
+
+\usepackage[margin=0.75in]{geometry}
+\usepackage{amsmath,amssymb}
+\usepackage{booktabs}
+\usepackage{graphicx}
+\usepackage{hyperref}
+\usepackage{url}
+\usepackage{microtype}
+\usepackage{xcolor}
+
+\hypersetup{
+  colorlinks=true,
+  linkcolor=blue,
+  citecolor=blue,
+  urlcolor=blue
+}
+
+\title{\textbf{CAD-Agent: Deterministic Tool-Call Grounding for Joint 3D Parametric Solid and 2D Engineering Drawing Synthesis}}
+
+\author{
+  Suraj Prakash Surve \\
+  Independent Researcher, Pune, India \\
+  \texttt{https://surajsurve4511.github.io/} \\
+  \texttt{https://github.com/surajsurve4511/CAD-Agent}
+}
+
+\date{December 2026}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+Generating manufacturable Computer-Aided Design (CAD) artifacts from natural-language specifications requires both exact 3D constructive solid geometry and compliant 2D orthographic engineering drawings. Most existing text-to-CAD approaches either emit unstructured triangle meshes that lack parametric editability, or target proprietary commercial CAD kernels without automated 2D sheet-layout verification. We present \textbf{CAD-Agent}, an open-source framework that formulates joint 3D modeling and 2D drafting as deterministic, schema-validated tool-call trace synthesis executed by FreeCAD. Our system defines a compact 11-tool Model Context Protocol (MCP)-compatible action space covering 3D boolean solids, fillets, linear and circular hole patterns, and 2D TechDraw sheet setup, title-block population, and first-/third-angle orthographic view placement. To support reproducible training and evaluation without proprietary CAD datasets, we introduce an analytic parametric generator producing 3,000 verified traces (2,700 train, 150 validation, 150 test) across four mechanical part families (\textit{plate, flange, shaft, bracket}) with exact ground-truth volumes, bounding boxes, and non-overlapping A3/A4 drawing layouts. Across 3,000 generated traces, deterministic schema and projection checks pass 100\% (3,000/3,000). Across 60 end-to-end FreeCAD kernel and DXF evaluations, 60/60 parts produce valid single solids with a maximum relative volume error of $0.000001\%$, zero bounding-box deviation, and 60/60 compliant DXF view layouts. We further establish a lightweight LoRA fine-tuning pipeline on \texttt{Qwen2.5-0.5B-Instruct} and report early-stage CPU baseline behavior alongside a GPU evaluation protocol for full convergence benchmarking.
+\end{abstract}
+
+\section{Introduction}
+Computer-Aided Design (CAD) workflows sit at the foundation of mechanical manufacturing, robotics, and hardware prototyping. While Large Language Models (LLMs) have demonstrated strong code-synthesis capabilities, translating natural-language engineering intent into valid parametric 3D solids and shop-ready 2D orthographic drawings remains challenging for two reasons:
+\begin{enumerate}
+  \item \textbf{Silent Geometric and Drafting Failures:} Generating raw Python CAD macros or unstructured triangle meshes frequently produces invalid B-Rep solids, intersecting features, out-of-bounds drawing views, or incorrect first-angle versus third-angle projection arrangements~\cite{rodrigues2026doneisnotcorrect}.
+  \item \textbf{Proprietary Tooling Barriers:} Several prior pipelines rely on commercial CAD kernels or closed datasets, limiting reproducibility for students, academic labs, and open-hardware builders.
+\end{enumerate}
+
+To address both gaps, we present \textbf{CAD-Agent}, a fully open-source (\texttt{AGPL-3.0-or-later}) pipeline built on \textbf{FreeCAD} and \textbf{OpenCASCADE}. Rather than predicting free-form scripts, CAD-Agent maps natural-language part descriptions to a strict JSON trace of 11 typed tool calls aligned 1:1 with an MCP server interface. Every trace couples 3D solid construction (\texttt{.FCStd}, \texttt{.step}) with ISO/ANSI 2D TechDraw sheet generation (\texttt{.dxf}, \texttt{.svg}), verified against analytic volume, bounding-box, and sheet-space layout constraints.
+
+Our contributions are:
+\begin{itemize}
+  \item \textbf{Unified 3D+2D Tool Schema:} An 11-tool, phase-ordered action space enforcing valid CAD construction order (solids $\rightarrow$ vertical fillets $\rightarrow$ cuts $\rightarrow$ 2D drawing $\rightarrow$ orthographic views $\rightarrow$ export).
+  \item \textbf{Analytically Verified Dataset (3,000 Samples):} A synthetic parametric benchmark spanning four mechanical part families, five standard drawing scales, A3/A4 sheets, and both first- and third-angle projections with 0/3,000 validation failures.
+  \item \textbf{End-to-End Kernel \& DXF Verification:} Automated FreeCAD solid/TechDraw execution and \texttt{ezdxf} bounding-extent verification achieving 60/60 pass rate with $<10^{-6}\%$ relative volume error.
+  \item \textbf{Accessible Fine-Tuning Pipeline:} Explicit PyTorch LoRA supervised fine-tuning (\texttt{Qwen2.5-0.5B-Instruct}, $r=8$, $\alpha=16$) designed for low-resource hardware with resumable state checkpointing.
+\end{itemize}
+
+\section{Related Work}
+Recent literature has explored LLMs and reinforcement learning for parametric CAD generation. Early work such as Query2CAD~\cite{badagabettu2024query2cad} translates natural-language queries into executable CAD macros with iterative refinement, while Text2CAD~\cite{yavartanoo2024text2cad} investigates 3D CAD generation from technical drawings and text descriptions. Scaling parametric supervision, CAD-Llama~\cite{li2025cadllama} and Intent2CAD~\cite{yang2026intent2cad} leverage structured semantic-parametric representations to align language models with sequential CAD operations.
+
+More recently, multi-agent, RL-guided, and verification-aware frameworks have emerged. CRAFT~\cite{rafi2026craft} introduces corrective multi-agent refinement for parametric CAD, PhyCAD~\cite{cui2026phycad} applies hierarchical reinforcement learning for physics-aware CAD synthesis, and VISTA-CAD~\cite{rafi2026vistacad} pairs vision-informed generation with deterministic verification. Benchmarking efforts such as Parametric CAD Bench v3~\cite{chen2026parametriccadbench} evaluate agentic authoring across text and drawings, while Rodrigues et al.~\cite{rodrigues2026doneisnotcorrect} highlight silent geometric failures when LLM agents execute CAD actions without strict post-condition checks. Unlike prior work that focuses primarily on 3D geometry alone, CAD-Agent jointly grounds both 3D B-Rep solids and 2D orthographic TechDraw sheet layout arithmetic in a single deterministic tool trace, built around a lightweight 0.5B-parameter open-weights model~\cite{qwen2024qwen25} adapted with LoRA~\cite{hu2021lora}.
+
+\section{System Architecture \& Tool Schema}
+CAD-Agent decouples language-model reasoning from kernel execution via a typed JSON trace format:
+\begin{equation}
+  \mathcal{T} = \left\{ \texttt{"calls"}: \left[ (t_1, a_1), (t_2, a_2), \dots, (t_k, a_k) \right] \right\}
+\end{equation}
+where each tool $t_i \in \Sigma$ and argument dictionary $a_i$ are validated against hard parameter bounds and phase-ordering rules (\texttt{tools.py}) prior to FreeCAD execution. Table~\ref{tab:tools} summarizes the 11-tool schema.
+
+\begin{table}[t]
+\centering
+\caption{CAD-Agent 11-tool action space across 3D modeling and 2D drafting phases.}
+\label{tab:tools}
+\small
+\begin{tabular}{@{}lll@{}}
+\toprule
+\textbf{Phase} & \textbf{Tool Name} & \textbf{Role} \\
+\midrule
+3D Init & \texttt{new\_part} & Initialize named part document \\
+3D Solid & \texttt{add\_box} & Axis-aligned box + boolean fuse \\
+3D Solid & \texttt{add\_cylinder} & Vertical cylinder + boolean fuse \\
+3D Edge & \texttt{fillet\_vertical\_edges} & Round outer Z-parallel edges \\
+3D Cut & \texttt{add\_hole} & Through-hole along X, Y, or Z \\
+3D Cut & \texttt{add\_hole\_circular} & Pitch-circle hole array (Z-axis) \\
+3D End & \texttt{finish\_part} & Finalize solid and export STEP \\
+\midrule
+2D Init & \texttt{create\_drawing} & A3/A4 sheet, projection, scale \\
+2D Meta & \texttt{set\_title\_block} & Populate title and material \\
+2D View & \texttt{add\_view} & Place front/top/right view $(x,y)$ \\
+2D End & \texttt{export\_drawing} & Export DXF and save \texttt{.FCStd} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Orthographic Sheet-Space Layout Arithmetic}
+For a part with bounding-box dimensions $(\Delta x, \Delta y, \Delta z)$ in millimetres and standard drawing scale $s \in \{5, 2, 1, 0.5, 0.2, 0.1\}$, the projected orthographic view extents are:
+\begin{align}
+  (w_{\text{front}}, h_{\text{front}}) &= (s\,\Delta x,\, s\,\Delta z) \\
+  (w_{\text{top}},   h_{\text{top}})   &= (s\,\Delta x,\, s\,\Delta y) \\
+  (w_{\text{right}}, h_{\text{right}}) &= (s\,\Delta y,\, s\,\Delta z)
+\end{align}
+Let $(W, H)$ denote the sheet dimensions (A3: $420 \times 297\text{ mm}$; A4: $297 \times 210\text{ mm}$), with margin $m = 15\text{ mm}$, bottom title-block height $h_{\text{title}} = 45\text{ mm}$, and inter-view gap $g = 25\text{ mm}$. When the prompt omits a scale, the generator selects the largest standard scale $s$ such that all three views fit inside the usable region $[m, W-m] \times [h_{\text{title}}, H-m]$ without overlap. Under \textbf{first-angle projection} (ISO/India default), the top view is placed below the front view ($y_{\text{top}} < y_{\text{front}}$) and the right view to the left ($x_{\text{right}} < x_{\text{front}}$); under \textbf{third-angle projection}, these inequalities reverse.
+
+\section{Dataset Generation \& Validation}
+Using \texttt{generate\_dataset.py}, we synthesize 3,000 parametric parts split into 2,700 training, 150 validation, and 150 held-out test samples. Each sample pairs a natural-language specification with its gold tool trace and analytic ground-truth metadata (exact volume $V_{\text{exp}}$ in $\text{mm}^3$, bounding-box lengths, minimum corner, and drawing view centers).
+
+\begin{table}[t]
+\centering
+\caption{Dataset statistics verified by \texttt{validate\_dataset.py} across all 3,000 rows (0 failures).}
+\label{tab:dataset}
+\small
+\begin{tabular}{@{}llr@{}}
+\toprule
+\textbf{Attribute} & \textbf{Category} & \textbf{Count} \\
+\midrule
+Split & Train / Val / Test & 2,700 / 150 / 150 \\
+\midrule
+Family & \texttt{flange} & 875 \\
+       & \texttt{plate} & 806 \\
+       & \texttt{bracket} & 800 \\
+       & \texttt{shaft} & 519 \\
+\midrule
+Paper & A3 ($420 \times 297\text{ mm}$) & 2,100 \\
+      & A4 ($297 \times 210\text{ mm}$) & 900 \\
+\midrule
+Projection & First-angle & 2,378 \\
+           & Third-angle & 622 \\
+\midrule
+Scale & \texttt{2:1} / \texttt{1:1} / \texttt{1:2} / \texttt{1:5} / \texttt{1:10} & 89 / 1,061 / 1,109 / 384 / 357 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Table~\ref{tab:dataset} reports the exact distribution verified by \texttt{validate\_dataset.py}. All 3,000/3,000 completions (mean length 763 characters, max 977 characters) pass JSON parsing, tool-order constraints, non-overlapping view-rectangle checks, and projection-direction assertions.
+
+\section{Experiments & Verification}
+
+\subsection{End-to-End FreeCAD Kernel & DXF Verification}
+To verify that gold traces execute cleanly in a real CAD kernel, we ran \texttt{freecad\_batch.py} and \texttt{check\_dxf.py} across 60 representative parts spanning all four families (`bracket`: 18, `flange`: 19, `plate`: 12, `shaft`: 11). As shown in Table~\ref{tab:freecad}, 60/60 parts pass all five geometric checks (`single_valid_solid`, `three_views`, `volume_within_1pct`, `bbox_lengths_ok`, `bbox_min_ok`) and 60/60 exported DXF drawings match predicted union extents within $1.5\text{ mm}$.
+
+\begin{table}[t]
+\centering
+\caption{End-to-end FreeCAD solid and \texttt{ezdxf} layout verification across 60 generated parts.}
+\label{tab:freecad}
+\small
+\begin{tabular}{@{}lr@{}}
+\toprule
+\textbf{Verification Metric} & \textbf{Measured Result} \\
+\midrule
+Parts Evaluated & 60 (18 bracket, 19 flange, 12 plate, 11 shaft) \\
+FreeCAD Overall Pass Rate & 60 / 60 (100.0\%) \\
+Single Valid Solid & 60 / 60 (100.0\%) \\
+Three-View TechDraw Valid & 60 / 60 (100.0\%) \\
+Mean Volume Relative Error & 0.000000\% \\
+Max Volume Relative Error & 0.000001\% \\
+Max Bounding-Box Error & 0.000000 mm \\
+DXF Union-Extent Pass (\texttt{check\_dxf.py}) & 60 / 60 (100.0\%) \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{LoRA Fine-Tuning & Held-Out Test Protocol}
+We configure supervised fine-tuning (\texttt{train\_sft.py}) on \texttt{Qwen/Qwen2.5-0.5B-Instruct} using LoRA ($r=8$, $\alpha=16$, dropout $0.05$) applied to all attention and MLP projections (\texttt{q\_proj}, \texttt{k\_proj}, \texttt{v\_proj}, \texttt{o\_proj}, \texttt{gate\_proj}, \texttt{up\_proj}, \texttt{down\_proj}), learning rate $10^{-4}$, effective batch size $8$ (microbatch $1 \times 8$ accumulation steps), and sequence limit $1024$ tokens. Predictions are scored offline by \texttt{score\_preds.py} across five strict metrics: \texttt{json\_ok}, \texttt{schema\_ok}, \texttt{tools\_match}, \texttt{args\_exact} (numerical tolerance $0.05$), and \texttt{layout\_ok} (view centers within $1.5\text{ mm}$).
+
+On an 8-core CPU workstation (14\,GiB RAM, float32 inference), single-sample greedy decoding requires $\approx 64\text{ s}$ per part. On the early 10-step CPU checkpoint (`cad-agent-lora/checkpoint-10`, 80/2,700 training rows = 2.96\% of one epoch), single-sample evaluation on \texttt{test[0]} already achieves \texttt{json\_ok} $= 100\%$ and \texttt{schema\_ok} $= 100\%$, while \texttt{tools\_match}, \texttt{args\_exact}, and \texttt{layout\_ok} remain $0\%$ prior to full-epoch convergence.
+
+\begin{table}[t]
+\centering
+\caption{Held-out test set (150 parts) evaluation protocol. The converged 2-epoch GPU run is pending execution on CUDA hardware.}
+\label{tab:eval}
+\small
+\begin{tabular}{@{}lccccc@{}}
+\toprule
+\textbf{Model / Regime} & \textbf{JSON} & \textbf{Schema} & \textbf{Tools} & \textbf{Args} & \textbf{Layout} \\
+\midrule
+Zero-shot Base (0.5B) & \textit{TBD} & \textit{TBD} & \textit{TBD} & \textit{TBD} & \textit{TBD} \\
+LoRA Step 10 (CPU, $n{=}1$ probe) & 100\% & 100\% & 0\% & 0\% & 0\% \\
+LoRA 2 Epochs (675 steps, CUDA) & \textit{TBD} & \textit{TBD} & \textit{TBD} & \textit{TBD} & \textit{TBD} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\section{Limitations & Future Work}
+First, the current dataset covers four parametric mechanical families and relies on synthetic templates; expanding to multi-body assemblies, chamfers, threads, and swept profiles is left for future versions. Second, full 2-epoch LoRA convergence and multi-seed 150-sample CUDA evaluation (Table~\ref{tab:eval}) are required before claiming final model accuracy on arXiv. Third, integrating closed-loop execution feedback—re-prompting the agent with FreeCAD/DXF validator diagnostics when a trace fails—offers a promising direction to eliminate residual geometric errors.
+
+\section{Conclusion}
+CAD-Agent demonstrates that grounding text-to-CAD synthesis in a compact, MCP-aligned 11-tool schema enables deterministic 3D solid and 2D TechDraw generation with 100\% analytic dataset validity (3,000/3,000) and 100\% FreeCAD/DXF execution accuracy across 60 verified parts. The complete codebase, dataset generator, and verification suite are openly available under \texttt{AGPL-3.0-or-later}.
+
+\bibliographystyle{plain}
+\bibliography{references}
+
+\end{document}
