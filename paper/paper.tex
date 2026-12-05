@@ -31,7 +31,7 @@
 \maketitle
 
 \begin{abstract}
-Generating manufacturable Computer-Aided Design (CAD) artifacts from natural-language specifications requires both exact 3D constructive solid geometry and compliant 2D orthographic engineering drawings. Most existing text-to-CAD approaches either emit unstructured triangle meshes that lack parametric editability, or target proprietary commercial CAD kernels without automated 2D sheet-layout verification. We present \textbf{CAD-Agent}, an open-source framework that formulates joint 3D modeling and 2D drafting as deterministic, schema-validated tool-call trace synthesis executed by FreeCAD. Our system defines a compact 11-tool Model Context Protocol (MCP)-compatible action space covering 3D boolean solids, fillets, linear and circular hole patterns, and 2D TechDraw sheet setup, title-block population, and first-/third-angle orthographic view placement. To support reproducible training and evaluation without proprietary CAD datasets, we introduce an analytic parametric generator producing 3,000 verified traces (2,700 train, 150 validation, 150 test) across four mechanical part families (\textit{plate, flange, shaft, bracket}) with exact ground-truth volumes, bounding boxes, and non-overlapping A3/A4 drawing layouts. Across 3,000 generated traces, deterministic schema and projection checks pass 100\% (3,000/3,000). Across 60 end-to-end FreeCAD kernel and DXF evaluations, 60/60 parts produce valid single solids with a maximum relative volume error of $0.000001\%$, zero bounding-box deviation, and 60/60 compliant DXF view layouts. We further establish a lightweight LoRA fine-tuning pipeline on \texttt{Qwen2.5-0.5B-Instruct} and report early-stage CPU baseline behavior alongside a GPU evaluation protocol for full convergence benchmarking.
+Generating manufacturable Computer-Aided Design (CAD) artifacts from natural-language specifications requires both exact 3D constructive solid geometry and compliant 2D orthographic engineering drawings. Most existing text-to-CAD approaches either emit unstructured triangle meshes that lack parametric editability, or target proprietary commercial CAD kernels without automated 2D sheet-layout verification. We present \textbf{CAD-Agent}, an open-source framework that formulates joint 3D modeling and 2D drafting as deterministic, schema-validated tool-call trace synthesis executed by FreeCAD. Our system defines a compact 11-tool Model Context Protocol (MCP)-compatible action space covering 3D boolean solids, fillets, linear and circular hole patterns, and 2D TechDraw sheet setup, title-block population, and first-/third-angle orthographic view placement. To support reproducible training and evaluation without proprietary CAD datasets, we introduce an analytic parametric generator producing 3,000 verified traces (2,700 train, 150 validation, 150 test) across four mechanical part families (\textit{plate, flange, shaft, bracket}) with exact ground-truth volumes, bounding boxes, and non-overlapping A3/A4 drawing layouts. Across 3,000 generated traces, deterministic schema and projection checks pass 100\% (3,000/3,000). Across 60 end-to-end FreeCAD kernel and DXF evaluations, 60/60 parts produce valid single solids with a maximum relative volume error of $0.000001\%$, zero bounding-box deviation, and 60/60 compliant DXF view layouts. On the 150-part held-out test set, LoRA fine-tuning of \texttt{Qwen2.5-0.5B-Instruct} (676 optimizer steps, 4.40M trainable parameters) improves JSON validity from 58.7\% to 100.0\%, schema validity from 0.0\% to 100.0\%, and exact tool-sequence match from 0.0\% to 100.0\%, while revealing a sharp structural-versus-arithmetic gap in exact numerical argument prediction (0.0\% exact arguments, 2.0\% drawing layout pass).
 \end{abstract}
 
 \section{Introduction}
@@ -155,29 +155,53 @@ DXF Union-Extent Pass (\texttt{check\_dxf.py}) & 60 / 60 (100.0\%) \\
 \end{tabular}
 \end{table}
 
-\subsection{LoRA Fine-Tuning & Held-Out Test Protocol}
-We configure supervised fine-tuning (\texttt{train\_sft.py}) on \texttt{Qwen/Qwen2.5-0.5B-Instruct} using LoRA ($r=8$, $\alpha=16$, dropout $0.05$) applied to all attention and MLP projections (\texttt{q\_proj}, \texttt{k\_proj}, \texttt{v\_proj}, \texttt{o\_proj}, \texttt{gate\_proj}, \texttt{up\_proj}, \texttt{down\_proj}), learning rate $10^{-4}$, effective batch size $8$ (microbatch $1 \times 8$ accumulation steps), and sequence limit $1024$ tokens. Predictions are scored offline by \texttt{score\_preds.py} across five strict metrics: \texttt{json\_ok}, \texttt{schema\_ok}, \texttt{tools\_match}, \texttt{args\_exact} (numerical tolerance $0.05$), and \texttt{layout\_ok} (view centers within $1.5\text{ mm}$).
-
-On an 8-core CPU workstation (14\,GiB RAM, float32 inference), single-sample greedy decoding requires $\approx 64\text{ s}$ per part. On the early 10-step CPU checkpoint (`cad-agent-lora/checkpoint-10`, 80/2,700 training rows = 2.96\% of one epoch), single-sample evaluation on \texttt{test[0]} already achieves \texttt{json\_ok} $= 100\%$ and \texttt{schema\_ok} $= 100\%$, while \texttt{tools\_match}, \texttt{args\_exact}, and \texttt{layout\_ok} remain $0\%$ prior to full-epoch convergence.
+\subsection{LoRA Fine-Tuning \& Held-Out Test Evaluation}
+We perform supervised fine-tuning (\texttt{train\_sft.py}) on \texttt{Qwen/Qwen2.5-0.5B-Instruct} using LoRA ($r=8$, $\alpha=16$, dropout $0.05$) applied to all attention and MLP projections (\texttt{q\_proj}, \texttt{k\_proj}, \texttt{v\_proj}, \texttt{o\_proj}, \texttt{gate\_proj}, \texttt{up\_proj}, \texttt{down\_proj}), yielding 4,399,104 trainable parameters. Training runs for 2 epochs (2,700 examples, 676 optimizer updates, learning rate $10^{-4}$ with cosine decay, effective batch size $8$, sequence limit $1024$ tokens) on an NVIDIA Tesla T4 GPU, reducing training cross-entropy loss from $0.5473$ (step 1) to $0.0257$ (step 676). Predictions are scored offline by \texttt{score\_preds.py} across five strict metrics: \texttt{json\_ok}, \texttt{schema\_ok}, \texttt{tools\_match}, \texttt{args\_exact} (numerical tolerance $0.05$), and \texttt{layout\_ok} (view centers within $1.5\text{ mm}$).
 
 \begin{table}[t]
 \centering
-\caption{Held-out test set (150 parts) evaluation protocol. The converged 2-epoch GPU run is pending execution on CUDA hardware.}
+\caption{Held-out test set (150 parts) comparison across zero-shot, early CPU step-10, and converged 2-epoch CUDA LoRA.}
 \label{tab:eval}
 \small
 \begin{tabular}{@{}lccccc@{}}
 \toprule
 \textbf{Model / Regime} & \textbf{JSON} & \textbf{Schema} & \textbf{Tools} & \textbf{Args} & \textbf{Layout} \\
 \midrule
-Zero-shot Base (0.5B) & \textit{TBD} & \textit{TBD} & \textit{TBD} & \textit{TBD} & \textit{TBD} \\
-LoRA Step 10 (CPU, $n{=}1$ probe) & 100\% & 100\% & 0\% & 0\% & 0\% \\
-LoRA 2 Epochs (675 steps, CUDA) & \textit{TBD} & \textit{TBD} & \textit{TBD} & \textit{TBD} & \textit{TBD} \\
+Zero-shot Base (0.5B, $n{=}150$) & 58.7\% & 0.0\% & 0.0\% & 0.0\% & 0.0\% \\
+LoRA Step 10 (CPU, $n{=}1$ probe) & 100.0\% & 100.0\% & 0.0\% & 0.0\% & 0.0\% \\
+LoRA 2 Epochs (676 steps, $n{=}150$) & \textbf{100.0\%} & \textbf{100.0\%} & \textbf{100.0\%} & 0.0\% & \textbf{2.0\%} \\
 \bottomrule
 \end{tabular}
 \end{table}
 
-\section{Limitations & Future Work}
-First, the current dataset covers four parametric mechanical families and relies on synthetic templates; expanding to multi-body assemblies, chamfers, threads, and swept profiles is left for future versions. Second, full 2-epoch LoRA convergence and multi-seed 150-sample CUDA evaluation (Table~\ref{tab:eval}) are required before claiming final model accuracy on arXiv. Third, integrating closed-loop execution feedback—re-prompting the agent with FreeCAD/DXF validator diagnostics when a trace fails—offers a promising direction to eliminate residual geometric errors.
+\begin{table}[t]
+\centering
+\caption{Per-family breakdown on the 150-part held-out test set for Zero-Shot Base vs.\ 2-Epoch LoRA.}
+\label{tab:family_eval}
+\small
+\begin{tabular}{@{}lccccc@{}}
+\toprule
+\textbf{Family ($n$)} & \textbf{Model} & \textbf{JSON} & \textbf{Schema} & \textbf{Tools} & \textbf{Layout} \\
+\midrule
+\texttt{bracket} (45) & Base & 62.2\% & 0.0\% & 0.0\% & 0.0\% \\
+                      & LoRA & 100.0\% & 100.0\% & 100.0\% & 0.0\% \\
+\texttt{flange} (40)  & Base & 67.5\% & 0.0\% & 0.0\% & 0.0\% \\
+                      & LoRA & 100.0\% & 100.0\% & 100.0\% & 5.0\% \\
+\texttt{plate} (39)   & Base & 51.3\% & 0.0\% & 0.0\% & 0.0\% \\
+                      & LoRA & 100.0\% & 100.0\% & 100.0\% & 0.0\% \\
+\texttt{shaft} (26)   & Base & 50.0\% & 0.0\% & 0.0\% & 0.0\% \\
+                      & LoRA & 100.0\% & 100.0\% & 100.0\% & 3.8\% \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Structural Grounding vs.\ Arithmetic Bottleneck}
+Tables~\ref{tab:eval} and~\ref{tab:family_eval} reveal a clear separation between structural tool-use learning and continuous arithmetic accuracy. Without fine-tuning, \texttt{Qwen2.5-0.5B-Instruct} produces valid JSON on only 58.7\% of test prompts and fails schema/tool-sequence validation on 100\% of cases (0.0\% \texttt{schema\_ok}). After 2 epochs of LoRA SFT, the 0.5B model achieves \textbf{100.0\% JSON validity, 100.0\% schema compliance, and 100.0\% exact tool-sequence match} across all 150 held-out parts and all four part families.
+
+However, \texttt{args\_exact} remains at 0.0\% and \texttt{layout\_ok} reaches 2.0\% (5.0\% on \texttt{flange}, 3.8\% on \texttt{shaft}). Because \texttt{score\_preds.py} requires every numeric argument in the entire trace to fall within $\pm 0.05$ of ground truth (and all three \texttt{add\_view} centers within $\pm 1.5\text{ mm}$), a single floating-point rounding discrepancy in derived hole coordinates (e.g., $w - e$) or sheet-centering arithmetic causes strict exact-match failure. This empirically demonstrates that while a 0.5B LoRA model reliably learns phase-ordered CAD planning, exact sheet-space arithmetic should be offloaded to a deterministic layout solver or trained with verifiable execution rewards.
+
+\section{Limitations \& Future Work}
+First, the current dataset covers four parametric mechanical families and relies on synthetic templates; expanding to multi-body assemblies, chamfers, threads, and swept profiles is left for future versions. Second, our held-out evaluation highlights that a 0.5B model achieves 100\% structural tool-sequence accuracy but struggles with multi-step floating-point arithmetic (\texttt{args\_exact} = 0.0\%); delegating 2D view-center calculation to a deterministic layout tool or scaling to larger models with RLVR (reinforcement learning with verifiable FreeCAD rewards) is a direct next step. Third, integrating closed-loop execution feedback—re-prompting the agent with FreeCAD/DXF validator diagnostics when a trace fails—offers a promising direction to eliminate residual geometric errors.
 
 \section{Conclusion}
 CAD-Agent demonstrates that grounding text-to-CAD synthesis in a compact, MCP-aligned 11-tool schema enables deterministic 3D solid and 2D TechDraw generation with 100\% analytic dataset validity (3,000/3,000) and 100\% FreeCAD/DXF execution accuracy across 60 verified parts. The complete codebase, dataset generator, and verification suite are openly available under \texttt{AGPL-3.0-or-later}.
