@@ -1,5 +1,9 @@
+\pdfoutput=1
 \documentclass[10pt,twocolumn]{article}
 
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage{mathptmx}
 \usepackage[margin=0.75in]{geometry}
 \usepackage{amsmath,amssymb}
 \usepackage{booktabs}
@@ -213,7 +217,63 @@ First, the current dataset covers four parametric mechanical families and relies
 \section{Conclusion}
 CAD-Agent demonstrates that grounding text-to-CAD synthesis in a compact, MCP-aligned 11-tool schema enables deterministic 3D solid and 2D TechDraw generation with 100\% analytic dataset validity (3,000/3,000) and 100\% FreeCAD/DXF execution accuracy across 60 verified parts. The complete codebase, dataset generator, and verification suite are openly available under \texttt{AGPL-3.0-or-later}.
 
-\bibliographystyle{plain}
-\bibliography{references}
+\begin{thebibliography}{11}
+
+\bibitem{badagabettu2024query2cad}
+Akshay Badagabettu, Sai~Sravan Yarlagadda, and Amir~Barati Farimani.
+\newblock {Query2CAD}: Generating {CAD} models using natural language queries.
+\newblock \emph{arXiv preprint arXiv:2406.00144}, 2024.
+
+\bibitem{chen2026parametriccadbench}
+Mei Chen, Yu~Xia, Haipeng Mao, et~al.
+\newblock Parametric {CAD} {Bench} v3: Evaluating agentic parametric {CAD} authoring from text and engineering drawings.
+\newblock \emph{arXiv preprint arXiv:2611.02659}, 2026.
+
+\bibitem{cui2026phycad}
+Yuxin Cui, Weijie Zheng, Zhengyang Li, et~al.
+\newblock {PhyCAD}: Physics-aware text-to-{CAD} generation via hierarchical reinforcement learning.
+\newblock \emph{arXiv preprint arXiv:2611.09401}, 2026.
+
+\bibitem{hu2021lora}
+Edward~J. Hu, Yelong Shen, Phillip Wallis, Zeyuan Allen-Zhu, Yuanzhi Li, Shean Wang, Lu~Wang, and Weizhu Chen.
+\newblock {LoRA}: Low-rank adaptation of large language models.
+\newblock \emph{arXiv preprint arXiv:2106.09685}, 2021.
+
+\bibitem{li2025cadllama}
+Jiahao Li, Weijian Ma, Xueyang Li, et~al.
+\newblock {CAD-Llama}: Leveraging large language models for computer-aided design parametric {3D} model generation.
+\newblock \emph{arXiv preprint arXiv:2505.04481}, 2025.
+
+\bibitem{qwen2024qwen25}
+Qwen, An~Yang, Baosong Yang, Beichen Zhang, Binyuan Hui, Bo~Zheng, Bowen Yu, Chengyuan Li, Dayiheng Liu, Fei Huang, et~al.
+\newblock Qwen2.5 technical report.
+\newblock \emph{arXiv preprint arXiv:2412.15115}, 2024.
+
+\bibitem{rafi2026craft}
+Mohammed~Musthafa Rafi, Anushrut Jignasu, Mahdi Saraeian, et~al.
+\newblock {CRAFT}: Corrective and robust multi-agent framework for text-to-parametric {CAD}.
+\newblock \emph{arXiv preprint arXiv:2611.00076}, 2026.
+
+\bibitem{rafi2026vistacad}
+Mohammed~Musthafa Rafi, Aditya Balu, Adarsh Krishnamurthy, et~al.
+\newblock {VISTA-CAD}: Vision-informed structured text-to-parametric {CAD} with deterministic verification.
+\newblock \emph{arXiv preprint arXiv:2612.02631}, 2026.
+
+\bibitem{rodrigues2026doneisnotcorrect}
+Carson Rodrigues, Clive Rodrigues, Aravind Reddy~G, et~al.
+\newblock Done is not correct: Measuring silent failures and self-verification calibration when {LLM} agents take {CAD} actions.
+\newblock \emph{arXiv preprint arXiv:2611.10063}, 2026.
+
+\bibitem{yang2026intent2cad}
+Jinbo Yang, Mingyue Yuan, Shikai Jing, et~al.
+\newblock {Intent2CAD}: How semantic-parametric supervision shapes text-to-{CAD} generation.
+\newblock \emph{arXiv preprint arXiv:2611.03449}, 2026.
+
+\bibitem{yavartanoo2024text2cad}
+Mohsen Yavartanoo, Sangmin Hong, Reyhaneh Neshatavar, and Kyoung~Mu Lee.
+\newblock {Text2CAD}: Text to {3D} {CAD} generation via technical drawings.
+\newblock \emph{arXiv preprint arXiv:2411.06206}, 2024.
+
+\end{thebibliography}
 
 \end{document}
