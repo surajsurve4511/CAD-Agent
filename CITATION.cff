@@ -9,7 +9,17 @@ authors:
     alias: "surajsurve4511"
 repository-code: "https://github.com/surajsurve4511/CAD-Agent"
 url: "https://github.com/surajsurve4511/CAD-Agent"
+doi: "10.5281/zenodo.24908131"
 license: "AGPL-3.0-or-later"
+preferred-citation:
+  type: article
+  title: "CAD-Agent: Deterministic Tool-Call Grounding for Joint 3D Parametric Solid and 2D Engineering Drawing Synthesis"
+  authors:
+    - family-names: "Surve"
+      given-names: "Suraj Prakash"
+  year: 2026
+  doi: "10.5281/zenodo.24908131"
+  url: "https://doi.org/10.5281/zenodo.24908131"
 keywords:
   - cad-automation
   - text-to-cad

@@ -4,6 +4,9 @@
 [![Python 3.10+](https://img.shields.io/badge/python-3.10+-blue.svg)](https://www.python.org/downloads/)
 [![CAD Engine: FreeCAD](https://img.shields.io/badge/CAD-FreeCAD%20TechDraw-green.svg)](https://www.freecad.org/)
 [![Base Model: Qwen2.5-0.5B](https://img.shields.io/badge/LoRA-Qwen2.5--0.5B-purple.svg)](https://huggingface.co/Qwen/Qwen2.5-0.5B-Instruct)
+[![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.24908131.svg)](https://doi.org/10.5281/zenodo.24908131)
+
+> **Research Preprint:** *CAD-Agent: Deterministic Tool-Call Grounding for Joint 3D Parametric Solid and 2D Engineering Drawing Synthesis* — [Read PDF](paper/CAD_Agent_Paper.pdf) · [Zenodo DOI: `10.5281/zenodo.24908131`](https://doi.org/10.5281/zenodo.24908131) · [Colab T4 Notebook](paper/colab_benchmark.ipynb)
 
 ![CAD-Agent Architecture](docs/architecture.png)
 
